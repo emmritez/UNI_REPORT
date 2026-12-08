@@ -1,0 +1,1834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Multi-Exam Report Card Generator — SHIKSHA Edition</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter for UI, Cinzel & Playfair Display for Classic Certificate Preview -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        /* =========================================================
+           CUSTOM THEME VARIABLES FOR A4 REPORT CARD
+           ========================================================= */
+        :root {
+            --rc-primary: #1e3a8a;      /* Royal Blue */
+            --rc-secondary: #eff6ff;    /* Soft Tint */
+            --rc-accent: #b45309;       /* Gold Accent */
+            --rc-border: #1e3a8a;
+        }
+
+        [data-rc-theme="maroon"] {
+            --rc-primary: #7f1d1d;
+            --rc-secondary: #fef2f2;
+            --rc-accent: #b45309;
+            --rc-border: #7f1d1d;
+        }
+
+        [data-rc-theme="emerald"] {
+            --rc-primary: #064e3b;
+            --rc-secondary: #ecfdf5;
+            --rc-accent: #b45309;
+            --rc-border: #064e3b;
+        }
+
+        [data-rc-theme="classic"] {
+            --rc-primary: #111827;
+            --rc-secondary: #f3f4f6;
+            --rc-accent: #4b5563;
+            --rc-border: #111827;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+
+        .font-cert-title { font-family: 'Cinzel', serif; }
+        .font-cert-serif { font-family: 'Playfair Display', serif; }
+
+        /* =========================================================
+           EXACT A4 SHEET DIMENSIONS (210mm x 297mm)
+           ========================================================= */
+        .a4-sheet {
+            width: 210mm;
+            height: 297mm;
+            min-height: 297mm;
+            max-height: 297mm;
+            background: #ffffff;
+            box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.18);
+            position: relative;
+            box-sizing: border-box;
+            padding: 8mm;
+            color: #1f2937;
+            margin: 0 auto;
+            overflow: hidden;
+        }
+
+        .cert-outer-border {
+            border: 3px solid var(--rc-border);
+            height: 100%;
+            padding: 4px;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .cert-inner-border {
+            border: 1.5px solid var(--rc-accent);
+            height: 100%;
+            padding: 12px 16px;
+            box-sizing: border-box;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background-image: radial-gradient(var(--rc-secondary) 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+
+        /* Watermark Logo in Center of A4 */
+        .cert-watermark {
+            position: absolute;
+            top: 52%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0.06;
+            pointer-events: none;
+            z-index: 0;
+            width: 240px;
+            height: 240px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Corner Ornaments */
+        .corner-ornament {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            border-color: var(--rc-primary);
+            pointer-events: none;
+            z-index: 2;
+        }
+        .corner-tl { top: 4px; left: 4px; border-top: 3px solid; border-left: 3px solid; }
+        .corner-tr { top: 4px; right: 4px; border-top: 3px solid; border-right: 3px solid; }
+        .corner-bl { bottom: 4px; left: 4px; border-bottom: 3px solid; border-left: 3px solid; }
+        .corner-br { bottom: 4px; right: 4px; border-bottom: 3px solid; border-right: 3px solid; }
+
+        /* Dynamic Theme Classes inside A4 */
+        .rc-text-primary { color: var(--rc-primary); }
+        .rc-bg-primary { background-color: var(--rc-primary); }
+        .rc-bg-soft { background-color: var(--rc-secondary); }
+        .rc-border-primary { border-color: var(--rc-primary); }
+
+        /* Spreadsheet Table Styling */
+        .grid-table th, .grid-table td {
+            white-space: nowrap;
+        }
+        .sticky-col-1 {
+            position: sticky;
+            left: 0;
+            z-index: 10;
+        }
+        .sticky-col-2 {
+            position: sticky;
+            left: 44px;
+            z-index: 10;
+        }
+        .sticky-col-3 {
+            position: sticky;
+            left: 124px;
+            z-index: 10;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #e2e8f0; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+
+        /* =========================================================
+           PRINT ENGINE: ZERO OVERFLOW, EXACT ONE REPORT CARD PER A4 PAGE
+           ========================================================= */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            html, body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 210mm !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #print-area {
+                display: block !important;
+                width: 210mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .a4-sheet {
+                box-shadow: none !important;
+                margin: 0 !important;
+                width: 210mm !important;
+                height: 297mm !important;
+                min-height: 297mm !important;
+                max-height: 297mm !important;
+                page-break-after: always;
+                break-after: page;
+            }
+            .a4-sheet:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- =========================================================
+         TOP HEADER & STEP WIZARD BAR
+         ========================================================= -->
+    <header class="no-print bg-slate-900 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Title -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 font-bold text-xl shadow">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Universal Report Card Studio</h1>
+                    <p class="text-[11px] text-slate-400">Custom 1–8 Exams • 1–60 Students • Auto Rank & Batch A4 Print</p>
+                </div>
+            </div>
+
+            <!-- 3-Step Workflow Navigation -->
+            <div class="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700 text-xs sm:text-sm font-semibold">
+                <button onclick="switchStep(1)" id="step-btn-1" class="px-3 sm:px-4 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold transition flex items-center gap-1.5">
+                    <span class="w-5 h-5 rounded-full bg-slate-950 text-amber-400 text-[11px] flex items-center justify-center">1</span>
+                    <span>Setup & Exams</span>
+                </button>
+                <button onclick="switchStep(2)" id="step-btn-2" class="px-3 sm:px-4 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-1.5">
+                    <span class="w-5 h-5 rounded-full bg-slate-700 text-slate-200 text-[11px] flex items-center justify-center">2</span>
+                    <span>Students & Marks (<span id="nav-stu-count">5</span>)</span>
+                </button>
+                <button onclick="switchStep(3)" id="step-btn-3" class="px-3 sm:px-4 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-1.5">
+                    <span class="w-5 h-5 rounded-full bg-slate-700 text-slate-200 text-[11px] flex items-center justify-center">3</span>
+                    <span>Generate & Print</span>
+                </button>
+            </div>
+
+            <!-- Global Utilities: Theme, Backup & Reset -->
+            <div class="flex items-center gap-2">
+                <!-- Theme Picker -->
+                <div class="hidden md:flex items-center gap-1.5 bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700">
+                    <span class="text-[11px] text-slate-400">Theme:</span>
+                    <button onclick="setTheme('royal')" id="theme-btn-royal" title="Royal Blue" class="w-4 h-4 rounded-full bg-blue-800 ring-2 ring-white transition"></button>
+                    <button onclick="setTheme('maroon')" id="theme-btn-maroon" title="Academic Maroon" class="w-4 h-4 rounded-full bg-red-900 transition"></button>
+                    <button onclick="setTheme('emerald')" id="theme-btn-emerald" title="Emerald Green" class="w-4 h-4 rounded-full bg-emerald-800 transition"></button>
+                    <button onclick="setTheme('classic')" id="theme-btn-classic" title="Classic Black" class="w-4 h-4 rounded-full bg-gray-900 transition"></button>
+                </div>
+
+                <!-- JSON Backup Export/Import -->
+                <button onclick="exportJsonBackup()" title="Download Backup File (.json)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 flex items-center gap-1.5">
+                    <i class="fa-solid fa-download text-emerald-400"></i>
+                    <span class="hidden lg:inline">Backup</span>
+                </button>
+                <label title="Restore Backup File (.json)" class="cursor-pointer px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 flex items-center gap-1.5">
+                    <i class="fa-solid fa-upload text-indigo-400"></i>
+                    <span class="hidden lg:inline">Restore</span>
+                    <input type="file" accept=".json" class="hidden" onchange="importJsonBackup(event)">
+                </label>
+
+                <!-- Sample Demo Loader -->
+                <button onclick="loadDemoData()" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg shadow flex items-center gap-1.5">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Demo Data</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         STEP 1: INSTITUTE BRANDING, EXAMS (1-8) & SUBJECTS SETUP
+         ========================================================= -->
+    <section id="step-panel-1" class="no-print max-w-[1440px] mx-auto p-4 sm:p-6 space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left Column: Institute Branding & Themes (5 Cols) -->
+            <div class="lg:col-span-5 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="border-b border-slate-100 pb-3 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-school text-indigo-600"></i>
+                            <span>1A. Institute Branding & Theme</span>
+                        </h2>
+                        <p class="text-xs text-slate-500">School / Coaching ka naam, logo, session aur theme set karein</p>
+                    </div>
+                </div>
+
+                <!-- Logo Upload -->
+                <div class="flex items-center gap-4 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-300">
+                    <div id="logo-editor-thumb" class="w-16 h-16 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+                        <i class="fa-solid fa-landmark text-2xl text-slate-400"></i>
+                    </div>
+                    <div class="flex-1 space-y-1">
+                        <label class="block text-xs font-semibold text-slate-700">Institute Logo (Optional PNG/JPG)</label>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="cursor-pointer px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-xs font-medium text-slate-700 transition">
+                                <i class="fa-solid fa-image mr-1"></i> Choose Logo
+                                <input type="file" id="logo-input" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
+                            </label>
+                            <button onclick="removeLogo()" id="remove-logo-btn" class="hidden px-2.5 py-1.5 text-xs text-rose-600 hover:bg-rose-50 rounded-lg font-medium">
+                                Remove
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Institute / School Name</label>
+                        <input type="text" id="inp-inst-name" oninput="saveStateToStorage()"
+                            class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Address / Tagline</label>
+                        <input type="text" id="inp-inst-address" oninput="saveStateToStorage()"
+                            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Academic Session</label>
+                            <input type="text" id="inp-session" oninput="saveStateToStorage()"
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Report Card Title</label>
+                            <input type="text" id="inp-report-title" oninput="saveStateToStorage()"
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Left Signature</label>
+                            <input type="text" id="inp-sign-left" oninput="saveStateToStorage()"
+                                class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Center Signature</label>
+                            <input type="text" id="inp-sign-center" oninput="saveStateToStorage()"
+                                class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Right Signature</label>
+                            <input type="text" id="inp-sign-right" oninput="saveStateToStorage()"
+                                class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Issue Date</label>
+                            <input type="text" id="inp-issue-date" oninput="saveStateToStorage()"
+                                class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Certificate Color Theme</label>
+                            <select id="inp-theme-select" onchange="setTheme(this.value)" class="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white">
+                                <option value="royal">Royal Academic Blue</option>
+                                <option value="maroon">Heritage Maroon & Gold</option>
+                                <option value="emerald">Emerald Green & Gold</option>
+                                <option value="classic">Classic Ink Black</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Exams Configuration (1 to 8) & Subjects (7 Cols) -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- 1B. Exams Setup Card (1 to 8) -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <div class="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-file-pen text-amber-600"></i>
+                                <span>1B. Exams Configuration (1 to 8 Exams)</span>
+                            </h2>
+                            <p class="text-xs text-slate-500">Kitne exams lene hain (1–8) select karein, unke naam aur Max Marks set karein</p>
+                        </div>
+
+                        <!-- Number of Exams Selector (1 to 8) -->
+                        <div class="flex items-center gap-2 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">
+                            <label for="inp-num-exams" class="text-xs font-bold text-amber-950">No. of Exams:</label>
+                            <select id="inp-num-exams" onchange="handleExamCountChange(this.value)" class="px-2.5 py-1 text-sm font-extrabold text-amber-900 bg-white border border-amber-300 rounded-lg outline-none">
+                                <option value="1">1 Exam</option>
+                                <option value="2">2 Exams</option>
+                                <option value="3">3 Exams</option>
+                                <option value="4" selected>4 Exams</option>
+                                <option value="5">5 Exams</option>
+                                <option value="6">6 Exams</option>
+                                <option value="7">7 Exams</option>
+                                <option value="8">8 Exams</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Exam Slots Grid -->
+                    <div id="exams-config-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                        <!-- Rendered dynamically via JS -->
+                    </div>
+                </div>
+
+                <!-- 1C. Subjects List Configuration -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <div class="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-book-open text-emerald-600"></i>
+                                <span>1C. Subjects List (<span id="subject-count-label">6</span> Subjects)</span>
+                            </h2>
+                            <p class="text-xs text-slate-500">Report card ke subjects add ya remove karein</p>
+                        </div>
+                        <button onclick="addSubject()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-plus"></i> Add Subject
+                        </button>
+                    </div>
+
+                    <div id="subjects-config-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                        <!-- Rendered dynamically via JS -->
+                    </div>
+                </div>
+
+                <!-- Proceed to Step 2 CTA -->
+                <div class="flex justify-end">
+                    <button onclick="switchStep(2)" class="px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl shadow-md flex items-center gap-2 transition">
+                        <span>Next: Enter Students & Marks (1–60)</span>
+                        <i class="fa-solid fa-arrow-right text-amber-400"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         STEP 2: STUDENTS (1 TO 60) & MULTI-EXAM MARKS MATRIX
+         ========================================================= -->
+    <section id="step-panel-2" class="no-print hidden max-w-[1600px] mx-auto p-4 sm:p-6 space-y-4">
+
+        <!-- Control Toolbar for Students & Marks -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-3">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Students & Marks Entry Matrix</h2>
+                    <p class="text-xs text-slate-500">1 se 60 students select karein, details aur exam-wise marks fill karein</p>
+                </div>
+
+                <!-- Student Count Selector (1 to 60) -->
+                <div class="flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-xl">
+                    <label for="inp-num-students" class="text-xs font-bold text-indigo-950">No. of Students (1–60):</label>
+                    <input type="number" id="inp-num-students" min="1" max="60" value="5" onchange="handleStudentCountChange(this.value)"
+                        class="w-16 px-2 py-1 text-sm font-extrabold text-center text-indigo-900 bg-white border border-indigo-300 rounded-lg outline-none">
+                    <button onclick="adjustStudentCount(-1)" title="Remove Last Student" class="w-7 h-7 rounded-lg bg-white border border-indigo-200 hover:bg-rose-50 hover:text-rose-600 text-slate-700 font-bold text-xs flex items-center justify-center">
+                        <i class="fa-solid fa-minus"></i>
+                    </button>
+                    <button onclick="adjustStudentCount(1)" title="Add 1 Student" class="w-7 h-7 rounded-lg bg-white border border-indigo-200 hover:bg-emerald-50 hover:text-emerald-600 text-slate-700 font-bold text-xs flex items-center justify-center">
+                        <i class="fa-solid fa-plus"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Bulk Actions -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Sub-view Switcher: Basic Details vs Marks Matrix -->
+                <div class="bg-slate-100 p-1 rounded-xl border border-slate-200 flex text-xs font-bold">
+                    <button onclick="switchGridMode('all')" id="grid-mode-all" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs">Combined Sheet</button>
+                    <button onclick="switchGridMode('details')" id="grid-mode-details" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Only Details</button>
+                    <button onclick="switchGridMode('marks')" id="grid-mode-marks" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Only Marks</button>
+                </div>
+
+                <button onclick="togglePasteModal(true)" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-paste"></i>
+                    <span>Paste from Excel / CSV</span>
+                </button>
+
+                <button onclick="fillRandomDemoMarks()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-dice"></i>
+                    <span>Fill Sample Marks</span>
+                </button>
+
+                <button onclick="clearAllMarks()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-eraser"></i>
+                    <span>Clear Marks</span>
+                </button>
+
+                <button onclick="switchStep(3)" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold rounded-xl shadow flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-award"></i>
+                    <span>Generate Report Cards</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Spreadsheet Matrix Wrapper -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="overflow-x-auto max-h-[68vh]">
+                <table id="spreadsheet-table" class="grid-table w-full border-collapse text-xs">
+                    <!-- Rendered dynamically via renderSpreadsheetMatrix() -->
+                </table>
+            </div>
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-2">
+                <div>
+                    <i class="fa-solid fa-circle-info text-indigo-500 mr-1"></i>
+                    <strong>Tip:</strong> Marks cells mein <kbd class="px-1.5 py-0.5 bg-white border rounded text-slate-700">Tab</kbd> ya <kbd class="px-1.5 py-0.5 bg-white border rounded text-slate-700">Enter</kbd> dabakar fast data entry karein. Auto-save ON hai.
+                </div>
+                <div id="grid-grand-max-info" class="font-bold text-slate-700">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         STEP 3: LIVE A4 PREVIEW & SINGLE / BATCH REPORT CARD PRINT
+         ========================================================= -->
+    <section id="step-panel-3" class="hidden max-w-[1600px] mx-auto p-4 sm:p-6 space-y-4">
+
+        <!-- Preview & Batch Print Action Bar -->
+        <div class="no-print bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+            <!-- Student Selector & Prev/Next -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="prevPreviewStudent()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl border border-slate-300 flex items-center gap-1">
+                    <i class="fa-solid fa-chevron-left"></i> Prev
+                </button>
+
+                <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-300">
+                    <span class="text-xs font-semibold text-slate-500">Previewing:</span>
+                    <select id="preview-student-select" onchange="selectPreviewStudent(this.value)" class="text-xs sm:text-sm font-bold text-slate-900 bg-transparent outline-none max-w-[240px]">
+                        <!-- Populated via JS -->
+                    </select>
+                </div>
+
+                <button onclick="nextPreviewStudent()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl border border-slate-300 flex items-center gap-1">
+                    Next <i class="fa-solid fa-chevron-right"></i>
+                </button>
+            </div>
+
+            <!-- Selected Student Quick Stats Pill -->
+            <div id="preview-quick-stats" class="flex flex-wrap items-center gap-2 text-xs">
+                <!-- Populated via JS -->
+            </div>
+
+            <!-- Print Buttons: Single vs All (1 to N) -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="printSingleStudent()" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold rounded-xl shadow flex items-center gap-2 transition">
+                    <i class="fa-solid fa-print text-amber-400"></i>
+                    <span>Print This Report Card</span>
+                </button>
+
+                <button onclick="printAllReportCards()" class="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs sm:text-sm font-extrabold rounded-xl shadow-md flex items-center gap-2 transition">
+                    <i class="fa-solid fa-copy"></i>
+                    <span>Print All Report Cards (<span id="btn-all-count">5</span>)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Print Tip Banner -->
+        <div class="no-print text-center text-xs text-slate-500">
+            Print / Save as PDF window mein <strong>Paper Size: A4</strong> aur <strong>Margins: None</strong> select karein taaki har student ka report card exact 1 A4 page par aaye.
+        </div>
+
+        <!-- A4 PRINT CONTAINER -->
+        <div class="overflow-x-auto pb-8 flex justify-center">
+            <div id="print-area">
+                <!-- Live Single Sheet OR All Sheets injected here -->
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         MODAL: BULK EXCEL / CSV PASTE FOR STUDENTS & MARKS
+         ========================================================= -->
+    <div id="paste-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="px-6 py-4 bg-indigo-950 text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-base sm:text-lg font-bold">Bulk Paste from Excel / CSV</h3>
+                    <p class="text-xs text-indigo-200">Excel sheet se rows copy karke yahan paste karein (up to 60 students)</p>
+                </div>
+                <button onclick="togglePasteModal(false)" class="w-8 h-8 rounded-lg bg-indigo-900 hover:bg-indigo-800 flex items-center justify-center text-indigo-200">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4">
+                <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-xs text-indigo-950 space-y-1.5">
+                    <p class="font-bold">Expected Column Order (Comma ya Tab separated):</p>
+                    <p id="paste-format-guide" class="font-mono text-[11px] bg-white p-2 rounded border border-indigo-100 overflow-x-auto">
+                        Roll No, Student Name, Father Name, Mother Name, Class & Sec, Attendance, [Subject 1 Exam 1..N Marks], [Subject 2 Exam 1..N Marks]...
+                    </p>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-xs font-bold text-slate-700">Paste Rows Below:</label>
+                        <button onclick="insertSamplePasteRows()" class="text-xs text-indigo-600 hover:underline font-bold">
+                            Insert Sample Rows Matching Current Exams
+                        </button>
+                    </div>
+                    <textarea id="paste-textarea" rows="8" placeholder="101, Aarav Sharma, Mr. Rajesh Sharma, Mrs. Sunita Sharma, Class X - A, 198/210, ..."
+                        class="w-full p-3 text-xs font-mono border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2">
+                    <button onclick="togglePasteModal(false)" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+                    <button onclick="applyPastedRows()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg shadow">
+                        Import Students & Marks
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         JAVASCRIPT ENGINE
+         ========================================================= -->
+    <script>
+        const STORAGE_KEY = 'shiksha_multi_exam_rc_v2';
+
+        // Default Application State
+        let appState = {
+            theme: 'royal',
+            logo: '',
+            instName: 'SHIKSHA Coaching Institute',
+            instAddress: 'Panchwati, Jhansi (U.P.) • Excellence in Foundation & Board Preparation',
+            session: '2026 - 2027',
+            reportTitle: 'CUMULATIVE PROGRESS REPORT CARD',
+            signLeft: 'Class Teacher',
+            signCenter: 'Parent / Guardian',
+            signRight: 'Principal / Director',
+            issueDate: '31-03-2027',
+            exams: [
+                { id: 'ex1', name: 'Unit Test I', maxMarks: 20 },
+                { id: 'ex2', name: 'Unit Test II', maxMarks: 20 },
+                { id: 'ex3', name: 'Half Yearly', maxMarks: 80 },
+                { id: 'ex4', name: 'Annual Exam', maxMarks: 80 }
+            ],
+            subjects: [
+                { id: 'sub1', name: 'English' },
+                { id: 'sub2', name: 'Hindi' },
+                { id: 'sub3', name: 'Mathematics' },
+                { id: 'sub4', name: 'Science' },
+                { id: 'sub5', name: 'Social Science' }
+            ],
+            students: []
+        };
+
+        let currentStep = 1;
+        let gridViewMode = 'all'; // 'all' | 'details' | 'marks'
+        let previewStudentIndex = 0;
+
+        // --- TOAST HELPER ---
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const bg = type === 'error' ? 'bg-rose-600' : (type === 'info' ? 'bg-indigo-600' : 'bg-emerald-600');
+            const icon = type === 'error' ? 'fa-circle-exclamation' : (type === 'info' ? 'fa-circle-info' : 'fa-circle-check');
+            el.className = `${bg} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all duration-300 opacity-0 translate-y-2`;
+            el.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${escapeHtml(msg)}</span>`;
+            container.appendChild(el);
+            requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 2800);
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // --- CREATE DEFAULT DEMO STUDENTS ---
+        function createDefaultStudents() {
+            const sampleNames = [
+                { roll: '101', name: 'Aarav Sharma', father: 'Mr. Rajesh Sharma', mother: 'Mrs. Sunita Sharma', cls: 'Class X - A', att: '204/210', rem: 'Outstanding consistency across all unit tests and term exams.' },
+                { roll: '102', name: 'Ananya Verma', father: 'Mr. Alok Verma', mother: 'Mrs. Pooja Verma', cls: 'Class X - A', att: '208/210', rem: 'Top performer with strong conceptual clarity in Science & Math.' },
+                { roll: '103', name: 'Rohan Gupta', father: 'Mr. Suresh Gupta', mother: 'Mrs. Meena Gupta', cls: 'Class X - A', att: '192/210', rem: 'Good progress shown in Annual examination. Keep practicing!' },
+                { roll: '104', name: 'Priya Tiwari', father: 'Mr. Manoj Tiwari', mother: 'Mrs. Kavita Tiwari', cls: 'Class X - A', att: '201/210', rem: 'Sincere and disciplined student. Very neat presentation.' },
+                { roll: '105', name: 'Kartik Singh', father: 'Mr. Vikram Singh', mother: 'Mrs. Rekha Singh', cls: 'Class X - A', att: '185/210', rem: 'Capable of scoring higher with regular revision.' }
+            ];
+
+            return sampleNames.map((s, sIdx) => {
+                const marks = {};
+                appState.subjects.forEach((sub, subIdx) => {
+                    marks[sub.id] = {};
+                    appState.exams.forEach((ex, exIdx) => {
+                        // Deterministic pleasant sample marks
+                        const ratio = 0.72 + ((sIdx * 3 + subIdx * 2 + exIdx) % 24) / 100;
+                        marks[sub.id][ex.id] = Math.min(ex.maxMarks, Math.round(ex.maxMarks * ratio));
+                    });
+                });
+                return {
+                    id: 'stu_' + (sIdx + 1),
+                    rollNo: s.roll,
+                    name: s.name,
+                    fatherName: s.father,
+                    motherName: s.mother,
+                    classSec: s.cls,
+                    attendance: s.att,
+                    remarks: s.rem,
+                    marks
+                };
+            });
+        }
+
+        // --- LOCAL STORAGE PERSISTENCE ---
+        function saveStateToStorage() {
+            appState.instName = document.getElementById('inp-inst-name').value;
+            appState.instAddress = document.getElementById('inp-inst-address').value;
+            appState.session = document.getElementById('inp-session').value;
+            appState.reportTitle = document.getElementById('inp-report-title').value;
+            appState.signLeft = document.getElementById('inp-sign-left').value;
+            appState.signCenter = document.getElementById('inp-sign-center').value;
+            appState.signRight = document.getElementById('inp-sign-right').value;
+            appState.issueDate = document.getElementById('inp-issue-date').value;
+
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.warn('Storage save warning:', e);
+            }
+        }
+
+        function loadStateFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.exams) && Array.isArray(parsed.subjects) && Array.isArray(parsed.students)) {
+                        appState = parsed;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn('Could not parse saved state:', e);
+            }
+            appState.students = createDefaultStudents();
+        }
+
+        function loadDemoData() {
+            appState.theme = 'royal';
+            appState.instName = 'SHIKSHA Coaching Institute';
+            appState.instAddress = 'Panchwati, Jhansi (U.P.) • Excellence in Foundation & Board Preparation';
+            appState.session = '2026 - 2027';
+            appState.reportTitle = 'CUMULATIVE PROGRESS REPORT CARD';
+            appState.signLeft = 'Class Teacher';
+            appState.signCenter = 'Parent / Guardian';
+            appState.signRight = 'Principal / Director';
+            appState.issueDate = '31-03-2027';
+            appState.exams = [
+                { id: 'ex1', name: 'Unit Test I', maxMarks: 20 },
+                { id: 'ex2', name: 'Unit Test II', maxMarks: 20 },
+                { id: 'ex3', name: 'Half Yearly', maxMarks: 80 },
+                { id: 'ex4', name: 'Annual Exam', maxMarks: 80 }
+            ];
+            appState.subjects = [
+                { id: 'sub1', name: 'English' },
+                { id: 'sub2', name: 'Hindi' },
+                { id: 'sub3', name: 'Mathematics' },
+                { id: 'sub4', name: 'Science' },
+                { id: 'sub5', name: 'Social Science' }
+            ];
+            appState.students = createDefaultStudents();
+            previewStudentIndex = 0;
+            syncAllUI();
+            saveStateToStorage();
+            showToast('Demo data (4 Exams, 5 Subjects, 5 Students) loaded!', 'info');
+        }
+
+        // --- STEP WIZARD NAVIGATION ---
+        function switchStep(step) {
+            currentStep = step;
+            [1, 2, 3].forEach(s => {
+                const panel = document.getElementById(`step-panel-${s}`);
+                const btn = document.getElementById(`step-btn-${s}`);
+                if (s === step) {
+                    panel.classList.remove('hidden');
+                    btn.className = 'px-3 sm:px-4 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold transition flex items-center gap-1.5';
+                    btn.querySelector('span').className = 'w-5 h-5 rounded-full bg-slate-950 text-amber-400 text-[11px] flex items-center justify-center';
+                } else {
+                    panel.classList.add('hidden');
+                    btn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-1.5';
+                    btn.querySelector('span').className = 'w-5 h-5 rounded-full bg-slate-700 text-slate-200 text-[11px] flex items-center justify-center';
+                }
+            });
+
+            if (step === 2) {
+                renderSpreadsheetMatrix();
+            } else if (step === 3) {
+                renderPreviewStep();
+            }
+        }
+
+        // --- THEME & LOGO CONTROLS ---
+        function setTheme(theme) {
+            appState.theme = theme;
+            document.getElementById('inp-theme-select').value = theme;
+            ['royal', 'maroon', 'emerald', 'classic'].forEach(t => {
+                const btn = document.getElementById(`theme-btn-${t}`);
+                if (btn) {
+                    btn.classList.toggle('ring-2', t === theme);
+                    btn.classList.toggle('ring-white', t === theme);
+                }
+            });
+            saveStateToStorage();
+            if (currentStep === 3) renderPreviewStep();
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                appState.logo = e.target.result;
+                updateLogoThumb();
+                saveStateToStorage();
+                showToast('Institute logo uploaded!');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeLogo() {
+            appState.logo = '';
+            document.getElementById('logo-input').value = '';
+            updateLogoThumb();
+            saveStateToStorage();
+        }
+
+        function updateLogoThumb() {
+            const thumb = document.getElementById('logo-editor-thumb');
+            const remBtn = document.getElementById('remove-logo-btn');
+            if (appState.logo) {
+                thumb.innerHTML = `<img src="${appState.logo}" alt="Logo" class="w-full h-full object-contain p-1">`;
+                remBtn.classList.remove('hidden');
+            } else {
+                thumb.innerHTML = `<i class="fa-solid fa-landmark text-2xl text-slate-400"></i>`;
+                remBtn.classList.add('hidden');
+            }
+        }
+
+        // --- STEP 1: EXAMS (1 TO 8) & SUBJECTS CONFIGURATION ---
+        const DEFAULT_EXAM_PRESETS = [
+            { name: 'Unit Test I', maxMarks: 20 },
+            { name: 'Unit Test II', maxMarks: 20 },
+            { name: 'Half Yearly', maxMarks: 80 },
+            { name: 'Annual Exam', maxMarks: 80 },
+            { name: 'Unit Test III', maxMarks: 20 },
+            { name: 'Pre-Board I', maxMarks: 80 },
+            { name: 'Pre-Board II', maxMarks: 80 },
+            { name: 'Practical / Viva', maxMarks: 20 }
+        ];
+
+        function handleExamCountChange(val) {
+            const count = Math.max(1, Math.min(8, parseInt(val, 10) || 1));
+            document.getElementById('inp-num-exams').value = count;
+
+            while (appState.exams.length < count) {
+                const idx = appState.exams.length;
+                const preset = DEFAULT_EXAM_PRESETS[idx] || { name: `Exam ${idx + 1}`, maxMarks: 50 };
+                appState.exams.push({
+                    id: 'ex_' + Date.now() + '_' + idx,
+                    name: preset.name,
+                    maxMarks: preset.maxMarks
+                });
+            }
+            if (appState.exams.length > count) {
+                appState.exams = appState.exams.slice(0, count);
+            }
+
+            ensureMarksStructure();
+            renderExamsConfig();
+            saveStateToStorage();
+        }
+
+        function renderExamsConfig() {
+            const grid = document.getElementById('exams-config-grid');
+            grid.innerHTML = appState.exams.map((ex, idx) => `
+                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700">Exam #${idx + 1}</span>
+                        <span class="text-[10px] text-slate-400 font-semibold">Col ${idx + 1}</span>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Exam Name</label>
+                        <input type="text" value="${escapeHtml(ex.name)}" oninput="updateExamField(${idx}, 'name', this.value)"
+                            class="w-full px-2.5 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Max Marks / Subject</label>
+                        <input type="number" min="1" max="500" value="${ex.maxMarks}" oninput="updateExamField(${idx}, 'maxMarks', this.value)"
+                            class="w-full px-2.5 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateExamField(idx, field, val) {
+            if (field === 'name') {
+                appState.exams[idx].name = val || `Exam ${idx + 1}`;
+            } else {
+                const num = parseFloat(val);
+                appState.exams[idx].maxMarks = (!isNaN(num) && num > 0) ? num : 10;
+            }
+            saveStateToStorage();
+        }
+
+        function renderSubjectsConfig() {
+            document.getElementById('subject-count-label').textContent = appState.subjects.length;
+            const list = document.getElementById('subjects-config-list');
+            list.innerHTML = appState.subjects.map((sub, idx) => `
+                <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 p-2 rounded-xl">
+                    <span class="w-6 h-6 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                    <input type="text" value="${escapeHtml(sub.name)}" oninput="updateSubjectName(${idx}, this.value)"
+                        class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <button onclick="removeSubject(${idx})" title="Remove Subject" class="w-7 h-7 rounded-lg text-rose-500 hover:bg-rose-100 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function updateSubjectName(idx, val) {
+            appState.subjects[idx].name = val || `Subject ${idx + 1}`;
+            saveStateToStorage();
+        }
+
+        function addSubject() {
+            const extraNames = ['Computer / IT', 'Sanskrit', 'General Knowledge', 'Physics', 'Chemistry', 'Biology', 'Accountancy', 'Economics'];
+            const nextName = extraNames[appState.subjects.length % extraNames.length];
+            appState.subjects.push({
+                id: 'sub_' + Date.now(),
+                name: nextName
+            });
+            ensureMarksStructure();
+            renderSubjectsConfig();
+            saveStateToStorage();
+        }
+
+        function removeSubject(idx) {
+            if (appState.subjects.length <= 1) {
+                showToast('Kam se kam 1 subject hona zaroori hai!', 'error');
+                return;
+            }
+            appState.subjects.splice(idx, 1);
+            renderSubjectsConfig();
+            saveStateToStorage();
+        }
+
+        // --- STEP 2: STUDENTS (1 TO 60) & SPREADSHEET MATRIX ---
+        function ensureMarksStructure() {
+            appState.students.forEach(stu => {
+                if (!stu.marks) stu.marks = {};
+                appState.subjects.forEach(sub => {
+                    if (!stu.marks[sub.id]) stu.marks[sub.id] = {};
+                    appState.exams.forEach(ex => {
+                        if (stu.marks[sub.id][ex.id] === undefined) {
+                            stu.marks[sub.id][ex.id] = '';
+                        }
+                    });
+                });
+            });
+        }
+
+        function handleStudentCountChange(val) {
+            let count = parseInt(val, 10);
+            if (isNaN(count) || count < 1) count = 1;
+            if (count > 60) {
+                count = 60;
+                showToast('Maximum 60 students allowed!', 'info');
+            }
+            document.getElementById('inp-num-students').value = count;
+
+            const defaultClass = appState.students[0]?.classSec || 'Class X - A';
+            const defaultAtt = appState.students[0]?.attendance || '200/210';
+
+            while (appState.students.length < count) {
+                const idx = appState.students.length;
+                const marks = {};
+                appState.subjects.forEach(sub => {
+                    marks[sub.id] = {};
+                    appState.exams.forEach(ex => {
+                        marks[sub.id][ex.id] = '';
+                    });
+                });
+                appState.students.push({
+                    id: 'stu_' + Date.now() + '_' + idx,
+                    rollNo: String(101 + idx),
+                    name: `Student ${idx + 1}`,
+                    fatherName: '',
+                    motherName: '',
+                    classSec: defaultClass,
+                    attendance: defaultAtt,
+                    remarks: '',
+                    marks
+                });
+            }
+
+            if (appState.students.length > count) {
+                appState.students = appState.students.slice(0, count);
+            }
+
+            if (previewStudentIndex >= appState.students.length) {
+                previewStudentIndex = Math.max(0, appState.students.length - 1);
+            }
+
+            updateStudentCountBadges();
+            renderSpreadsheetMatrix();
+            saveStateToStorage();
+        }
+
+        function adjustStudentCount(delta) {
+            const current = appState.students.length;
+            handleStudentCountChange(current + delta);
+        }
+
+        function updateStudentCountBadges() {
+            const len = appState.students.length;
+            document.getElementById('nav-stu-count').textContent = len;
+            document.getElementById('inp-num-students').value = len;
+            const btnAll = document.getElementById('btn-all-count');
+            if (btnAll) btnAll.textContent = len;
+        }
+
+        function switchGridMode(mode) {
+            gridViewMode = mode;
+            ['all', 'details', 'marks'].forEach(m => {
+                const btn = document.getElementById(`grid-mode-${m}`);
+                if (m === mode) {
+                    btn.className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
+                }
+            });
+            renderSpreadsheetMatrix();
+        }
+
+        function renderSpreadsheetMatrix() {
+            ensureMarksStructure();
+            const table = document.getElementById('spreadsheet-table');
+            const showDetails = gridViewMode === 'all' || gridViewMode === 'details';
+            const showMarks = gridViewMode === 'all' || gridViewMode === 'marks';
+            const numExams = appState.exams.length;
+
+            // Header Row 1: Group Headers
+            let theadRow1 = `
+                <tr class="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                    <th rowspan="2" class="sticky-col-1 bg-slate-900 border border-slate-700 py-2 px-2 text-center w-11">#</th>
+                    <th rowspan="2" class="sticky-col-2 bg-slate-900 border border-slate-700 py-2 px-2 text-center w-20">Roll No</th>
+                    <th rowspan="2" class="sticky-col-3 bg-slate-900 border border-slate-700 py-2 px-3 text-left min-w-[160px]">Student Name</th>
+            `;
+
+            if (showDetails) {
+                theadRow1 += `
+                    <th rowspan="2" class="border border-slate-700 py-2 px-2.5 text-left min-w-[140px]">Father's Name</th>
+                    <th rowspan="2" class="border border-slate-700 py-2 px-2.5 text-left min-w-[140px]">Mother's Name</th>
+                    <th rowspan="2" class="border border-slate-700 py-2 px-2.5 text-left min-w-[110px]">Class & Sec</th>
+                    <th rowspan="2" class="border border-slate-700 py-2 px-2 text-center min-w-[90px]">Attendance</th>
+                    <th rowspan="2" class="border border-slate-700 py-2 px-2.5 text-left min-w-[160px]">Teacher Remarks</th>
+                `;
+            }
+
+            if (showMarks) {
+                appState.subjects.forEach((sub, sIdx) => {
+                    const bgShade = sIdx % 2 === 0 ? 'bg-indigo-950' : 'bg-slate-800';
+                    theadRow1 += `
+                        <th colspan="${numExams}" class="${bgShade} border border-slate-700 py-1.5 px-2 text-center font-extrabold text-amber-300">
+                            ${escapeHtml(sub.name)}
+                        </th>
+                    `;
+                });
+                theadRow1 += `
+                    <th rowspan="2" class="bg-emerald-950 border border-slate-700 py-2 px-3 text-center text-emerald-300">Total</th>
+                    <th rowspan="2" class="bg-emerald-950 border border-slate-700 py-2 px-2 text-center text-emerald-300">%</th>
+                `;
+            }
+            theadRow1 += `</tr>`;
+
+            // Header Row 2: Exam Sub-columns under each Subject
+            let theadRow2 = `<tr class="bg-slate-800 text-slate-200 text-[10px]">`;
+            if (showMarks) {
+                appState.subjects.forEach((sub, sIdx) => {
+                    const bgShade = sIdx % 2 === 0 ? 'bg-indigo-900/70' : 'bg-slate-800';
+                    appState.exams.forEach(ex => {
+                        theadRow2 += `
+                            <th class="${bgShade} border border-slate-700 py-1 px-1.5 text-center min-w-[66px]" title="${escapeHtml(ex.name)} (Max: ${ex.maxMarks})">
+                                <div class="truncate max-w-[64px] font-bold">${escapeHtml(ex.name)}</div>
+                                <div class="text-[9px] text-amber-300">/${ex.maxMarks}</div>
+                            </th>
+                        `;
+                    });
+                });
+            }
+            theadRow2 += `</tr>`;
+
+            // Body Rows (1 to N Students)
+            const allComputed = computeAllStudentsResults();
+
+            const tbodyRows = appState.students.map((stu, rIdx) => {
+                const rowBg = rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50';
+                const stats = allComputed[rIdx];
+
+                let rowHtml = `
+                    <tr class="${rowBg} hover:bg-amber-50/50 transition">
+                        <td class="sticky-col-1 ${rowBg} border border-slate-200 py-1.5 px-2 text-center font-bold text-slate-500">${rIdx + 1}</td>
+                        <td class="sticky-col-2 ${rowBg} border border-slate-200 p-1">
+                            <input type="text" value="${escapeHtml(stu.rollNo)}" oninput="updateStudentDetail(${rIdx}, 'rollNo', this.value)"
+                                class="w-16 px-1.5 py-1 text-xs font-bold text-center border border-slate-200 rounded bg-white focus:border-indigo-500 outline-none">
+                        </td>
+                        <td class="sticky-col-3 ${rowBg} border border-slate-200 p-1">
+                            <input type="text" value="${escapeHtml(stu.name)}" oninput="updateStudentDetail(${rIdx}, 'name', this.value)"
+                                class="w-36 px-2 py-1 text-xs font-bold text-slate-900 border border-slate-200 rounded bg-white focus:border-indigo-500 outline-none">
+                        </td>
+                `;
+
+                if (showDetails) {
+                    rowHtml += `
+                        <td class="border border-slate-200 p-1">
+                            <input type="text" value="${escapeHtml(stu.fatherName)}" placeholder="Father's Name" oninput="updateStudentDetail(${rIdx}, 'fatherName', this.value)"
+                                class="w-32 px-2 py-1 text-xs border border-slate-200 rounded bg-white focus:border-indigo-500 outline-none">
+                        </td>
+                        <td class="border border-slate-200 p-1">
+                            <input type="text" value="${escapeHtml(stu.motherName)}" placeholder="Mother's Name" oninput="updateStudentDetail(${rIdx}, 'motherName', this.value)"
+                                class="w-32 px-2 py-1 text-xs border border-slate-200 rounded bg-white focus:border-indigo-500 outline-none">
+                        </td>
+                        <td class="border border-slate-200 p-1">
+                            <input type="text" value="${escapeHtml(stu.classSec)}" placeholder="Class X - A" oninput="updateStudentDetail(${rIdx}, 'classSec', this.value)"
+                                class="w-24 px-2 py-1 text-xs border border-slate-200 rounded bg-white focus:border-indigo-500 outline-none">
+                        </td>
+                        <td class="border border-slate-200 p-1">
+                            <input type="text" value="${escapeHtml(stu.attendance)}" placeholder="195/210" oninput="updateStudentDetail(${rIdx}, 'attendance', this.value)"
+                                class="w-20 px-1.5 py-1 text-xs text-center border border-slate-200 rounded bg-white focus:border-indigo-500 outline-none">
+                        </td>
+                        <td class="border border-slate-200 p-1">
+                            <input type="text" value="${escapeHtml(stu.remarks)}" placeholder="Optional remark..." oninput="updateStudentDetail(${rIdx}, 'remarks', this.value)"
+                                class="w-36 px-2 py-1 text-xs border border-slate-200 rounded bg-white focus:border-indigo-500 outline-none">
+                        </td>
+                    `;
+                }
+
+                if (showMarks) {
+                    appState.subjects.forEach((sub, sIdx) => {
+                        const cellBg = sIdx % 2 === 0 ? 'bg-indigo-50/30' : '';
+                        appState.exams.forEach(ex => {
+                            const val = stu.marks[sub.id][ex.id];
+                            const isOver = val !== '' && Number(val) > ex.maxMarks;
+                            const inputBorder = isOver ? 'border-rose-500 bg-rose-50 text-rose-700' : 'border-slate-200 bg-white';
+                            rowHtml += `
+                                <td class="border border-slate-200 p-1 text-center ${cellBg}">
+                                    <input type="number" min="0" max="${ex.maxMarks}" step="0.5"
+                                        value="${val}"
+                                        placeholder="-"
+                                        data-r="${rIdx}"
+                                        oninput="updateStudentMark(${rIdx}, '${sub.id}', '${ex.id}', this)"
+                                        onkeydown="handleGridKeydown(event)"
+                                        class="mark-cell-input w-14 px-1 py-1 text-xs font-semibold text-center border ${inputBorder} rounded focus:ring-2 focus:ring-indigo-500 outline-none">
+                                </td>
+                            `;
+                        });
+                    });
+
+                    rowHtml += `
+                        <td id="row-total-${rIdx}" class="border border-slate-200 py-1.5 px-2 text-center font-extrabold text-slate-900 bg-emerald-50/50">
+                            ${stats.grandObtained}/${stats.grandMax}
+                        </td>
+                        <td id="row-pct-${rIdx}" class="border border-slate-200 py-1.5 px-2 text-center font-extrabold ${stats.isPassed ? 'text-emerald-700' : 'text-rose-600'} bg-emerald-50/50">
+                            ${stats.overallPct}%
+                        </td>
+                    `;
+                }
+
+                rowHtml += `</tr>`;
+                return rowHtml;
+            }).join('');
+
+            table.innerHTML = `<thead>${theadRow1}${theadRow2}</thead><tbody>${tbodyRows}</tbody>`;
+
+            // Update Footer Grand Max Info
+            const perSubMax = appState.exams.reduce((sum, e) => sum + (Number(e.maxMarks) || 0), 0);
+            const grandMaxAll = perSubMax * appState.subjects.length;
+            document.getElementById('grid-grand-max-info').textContent =
+                `Max Marks / Subject: ${perSubMax} | Grand Total Max Marks: ${grandMaxAll}`;
+        }
+
+        function updateStudentDetail(rIdx, field, value) {
+            appState.students[rIdx][field] = value;
+            saveStateToStorage();
+        }
+
+        function updateStudentMark(rIdx, subId, exId, inputEl) {
+            const raw = inputEl.value;
+            const examObj = appState.exams.find(e => e.id === exId);
+            const maxM = examObj ? Number(examObj.maxMarks) : 100;
+
+            if (raw === '') {
+                appState.students[rIdx].marks[subId][exId] = '';
+                inputEl.classList.remove('border-rose-500', 'bg-rose-50', 'text-rose-700');
+            } else {
+                const num = parseFloat(raw);
+                appState.students[rIdx].marks[subId][exId] = isNaN(num) ? 0 : num;
+                if (num > maxM || num < 0) {
+                    inputEl.classList.add('border-rose-500', 'bg-rose-50', 'text-rose-700');
+                } else {
+                    inputEl.classList.remove('border-rose-500', 'bg-rose-50', 'text-rose-700');
+                }
+            }
+
+            // Live update row Total & % without re-rendering whole table (keeps focus intact)
+            const stats = computeSingleStudentStats(appState.students[rIdx]);
+            const totCell = document.getElementById(`row-total-${rIdx}`);
+            const pctCell = document.getElementById(`row-pct-${rIdx}`);
+            if (totCell) totCell.textContent = `${stats.grandObtained}/${stats.grandMax}`;
+            if (pctCell) {
+                pctCell.textContent = `${stats.overallPct}%`;
+                pctCell.className = `border border-slate-200 py-1.5 px-2 text-center font-extrabold ${stats.isPassed ? 'text-emerald-700' : 'text-rose-600'} bg-emerald-50/50`;
+            }
+
+            saveStateToStorage();
+        }
+
+        // Keyboard Enter / Down / Up navigation inside Marks Matrix
+        function handleGridKeydown(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const inputs = Array.from(document.querySelectorAll('.mark-cell-input'));
+                const idx = inputs.indexOf(e.target);
+                if (idx >= 0 && idx + 1 < inputs.length) {
+                    inputs[idx + 1].focus();
+                    inputs[idx + 1].select();
+                }
+            }
+        }
+
+        function fillRandomDemoMarks() {
+            appState.students.forEach((stu, sIdx) => {
+                appState.subjects.forEach((sub, subIdx) => {
+                    appState.exams.forEach((ex, exIdx) => {
+                        const base = 0.58 + ((sIdx * 7 + subIdx * 5 + exIdx * 3) % 38) / 100;
+                        stu.marks[sub.id][ex.id] = Math.min(ex.maxMarks, Math.round(ex.maxMarks * base));
+                    });
+                });
+            });
+            renderSpreadsheetMatrix();
+            saveStateToStorage();
+            showToast(`Sample marks filled for all ${appState.students.length} students!`);
+        }
+
+        function clearAllMarks() {
+            appState.students.forEach(stu => {
+                appState.subjects.forEach(sub => {
+                    appState.exams.forEach(ex => {
+                        stu.marks[sub.id][ex.id] = '';
+                    });
+                });
+            });
+            renderSpreadsheetMatrix();
+            saveStateToStorage();
+            showToast('All marks cleared!', 'info');
+        }
+
+        // --- BASIC CALCULATION ENGINE & CLASS RANKING ---
+        function calculateGrade(pct) {
+            if (pct >= 91) return 'A1';
+            if (pct >= 81) return 'A2';
+            if (pct >= 71) return 'B1';
+            if (pct >= 61) return 'B2';
+            if (pct >= 51) return 'C1';
+            if (pct >= 41) return 'C2';
+            if (pct >= 33) return 'D';
+            return 'E';
+        }
+
+        function getOrdinal(n) {
+            const s = ['th', 'st', 'nd', 'rd'];
+            const v = n % 100;
+            return n + (s[(v - 20) % 10] || s[v] || s[0]);
+        }
+
+        function computeSingleStudentStats(stu) {
+            const perSubMax = appState.exams.reduce((sum, ex) => sum + (Number(ex.maxMarks) || 0), 0);
+            let grandObtained = 0;
+            let grandMax = perSubMax * appState.subjects.length;
+            let failedSubjects = 0;
+
+            const subjectRows = appState.subjects.map(sub => {
+                let subObtained = 0;
+                const examScores = appState.exams.map(ex => {
+                    const raw = stu.marks?.[sub.id]?.[ex.id];
+                    const num = (raw === '' || raw === undefined || raw === null) ? 0 : (parseFloat(raw) || 0);
+                    subObtained += num;
+                    return {
+                        examId: ex.id,
+                        examName: ex.name,
+                        maxMarks: Number(ex.maxMarks) || 0,
+                        obtained: num,
+                        isBlank: raw === '' || raw === undefined || raw === null
+                    };
+                });
+
+                const subPct = perSubMax > 0 ? (subObtained / perSubMax) * 100 : 0;
+                const grade = calculateGrade(subPct);
+                const isSubPass = subPct >= 33;
+                if (!isSubPass) failedSubjects++;
+                grandObtained += subObtained;
+
+                return {
+                    subName: sub.name,
+                    examScores,
+                    subObtained: Number(subObtained.toFixed(2)),
+                    subMax: perSubMax,
+                    subPct: subPct.toFixed(1),
+                    grade,
+                    isSubPass
+                };
+            });
+
+            const overallPctNum = grandMax > 0 ? (grandObtained / grandMax) * 100 : 0;
+            const overallGrade = calculateGrade(overallPctNum);
+
+            let resultStatus = 'PASSED & PROMOTED';
+            if (failedSubjects === 1 || failedSubjects === 2) {
+                resultStatus = 'COMPARTMENT';
+            } else if (failedSubjects > 2) {
+                resultStatus = 'DETAINED / FAIL';
+            }
+
+            const isPassed = resultStatus === 'PASSED & PROMOTED';
+
+            let division = 'Fail';
+            if (isPassed) {
+                if (overallPctNum >= 75) division = 'First Division (Distinction)';
+                else if (overallPctNum >= 60) division = 'First Division';
+                else if (overallPctNum >= 45) division = 'Second Division';
+                else division = 'Third Division';
+            } else {
+                division = 'Needs Improvement';
+            }
+
+            return {
+                subjectRows,
+                grandObtained: Number(grandObtained.toFixed(2)),
+                grandMax,
+                overallPctNum,
+                overallPct: overallPctNum.toFixed(2),
+                overallGrade,
+                division,
+                resultStatus,
+                isPassed,
+                failedSubjects
+            };
+        }
+
+        function computeAllStudentsResults() {
+            const list = appState.students.map((stu, idx) => ({
+                index: idx,
+                ...computeSingleStudentStats(stu)
+            }));
+
+            // Auto-calculate Class Rank among passed students (highest grandObtained gets 1st)
+            const passedSorted = [...list]
+                .filter(item => item.isPassed && item.grandObtained > 0)
+                .sort((a, b) => b.grandObtained - a.grandObtained);
+
+            list.forEach(item => {
+                if (!item.isPassed || item.grandObtained <= 0) {
+                    item.rank = '-';
+                } else {
+                    const rankPos = passedSorted.findIndex(p => p.grandObtained === item.grandObtained) + 1;
+                    item.rank = getOrdinal(rankPos);
+                }
+            });
+
+            return list;
+        }
+
+        // --- STEP 3: BUILD A4 CERTIFICATE HTML ---
+        function buildSingleA4ReportCardHTML(stu, stats) {
+            const logoHeader = appState.logo
+                ? `<img src="${appState.logo}" alt="Logo" class="w-16 h-16 object-contain">`
+                : `<div class="w-16 h-16 rounded-full rc-bg-soft border-2 rc-border-primary flex items-center justify-center rc-text-primary text-2xl">
+                       <i class="fa-solid fa-graduation-cap"></i>
+                   </div>`;
+
+            const watermarkHtml = appState.logo
+                ? `<div class="cert-watermark"><img src="${appState.logo}" alt="" class="w-full h-full object-contain"></div>`
+                : `<div class="cert-watermark rc-text-primary text-[150px]"><i class="fa-solid fa-graduation-cap"></i></div>`;
+
+            // Dynamic Exam Columns in Header
+            const examThCols = appState.exams.map(ex => `
+                <th class="border rc-border-primary py-1.5 px-1.5 text-center leading-tight">
+                    <div class="text-[10px]">${escapeHtml(ex.name)}</div>
+                    <div class="text-[9px] font-normal opacity-90">(${ex.maxMarks})</div>
+                </th>
+            `).join('');
+
+            const perSubMax = appState.exams.reduce((s, e) => s + (Number(e.maxMarks) || 0), 0);
+
+            // Dynamic Subject Rows
+            const subjectTrRows = stats.subjectRows.map((row, idx) => {
+                const failClass = !row.isSubPass ? 'bg-rose-50/70 text-rose-800' : (idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white');
+                const examTds = row.examScores.map(sc => `
+                    <td class="border border-slate-400 py-1.5 px-1.5 text-center text-xs">
+                        ${sc.isBlank ? '-' : sc.obtained}
+                    </td>
+                `).join('');
+
+                return `
+                    <tr class="${failClass}">
+                        <td class="border border-slate-400 py-1.5 px-2 text-center text-xs">${idx + 1}</td>
+                        <td class="border border-slate-400 py-1.5 px-2.5 text-left text-xs font-bold">${escapeHtml(row.subName)}</td>
+                        ${examTds}
+                        <td class="border border-slate-400 py-1.5 px-1.5 text-center text-xs font-semibold">${row.subMax}</td>
+                        <td class="border border-slate-400 py-1.5 px-1.5 text-center text-xs font-extrabold">${row.subObtained}${!row.isSubPass ? '*' : ''}</td>
+                        <td class="border border-slate-400 py-1.5 px-1.5 text-center text-xs">${row.subPct}%</td>
+                        <td class="border border-slate-400 py-1.5 px-1.5 text-center text-xs font-extrabold rc-text-primary">${row.grade}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Grand Total Row
+            const emptyExamTotalCells = appState.exams.map(ex => `
+                <td class="border rc-border-primary py-2 px-1 text-center text-[10px] text-slate-500">Max ${ex.maxMarks}</td>
+            `).join('');
+
+            const statusBadgeClass = stats.isPassed
+                ? 'text-emerald-800 bg-emerald-50 border-emerald-600'
+                : 'text-rose-800 bg-rose-50 border-rose-600';
+
+            const defaultRemark = stats.isPassed
+                ? 'Consistent academic effort and good discipline. Keep striving for excellence!'
+                : 'Needs focused revision and extra practice in weak subjects.';
+
+            return `
+                <div class="a4-sheet" data-rc-theme="${appState.theme}">
+                    <div class="cert-outer-border">
+                        <div class="cert-inner-border">
+                            <!-- Corner Ornaments -->
+                            <div class="corner-ornament corner-tl"></div>
+                            <div class="corner-ornament corner-tr"></div>
+                            <div class="corner-ornament corner-bl"></div>
+                            <div class="corner-ornament corner-br"></div>
+
+                            <!-- Center Watermark -->
+                            ${watermarkHtml}
+
+                            <!-- TOP & MIDDLE CONTENT -->
+                            <div class="relative z-10">
+                                <!-- Institute Header -->
+                                <div class="flex items-center justify-between gap-3 border-b-2 rc-border-primary pb-2.5">
+                                    <div class="shrink-0">${logoHeader}</div>
+                                    <div class="flex-1 text-center">
+                                        <h1 class="font-cert-title text-xl sm:text-2xl font-extrabold uppercase tracking-wide rc-text-primary leading-tight">
+                                            ${escapeHtml(appState.instName)}
+                                        </h1>
+                                        ${appState.instAddress ? `<p class="text-[11px] text-slate-600 font-medium mt-0.5">${escapeHtml(appState.instAddress)}</p>` : ''}
+                                        <div class="mt-1.5 inline-flex items-center gap-2 px-4 py-0.5 rounded-full rc-bg-primary text-white text-[11px] font-bold tracking-wider uppercase">
+                                            <span>${escapeHtml(appState.reportTitle)}</span>
+                                            <span>•</span>
+                                            <span>Session: ${escapeHtml(appState.session)}</span>
+                                        </div>
+                                    </div>
+                                    <div class="w-16 shrink-0 flex flex-col items-center justify-center border border-slate-300 rounded p-1 text-center bg-white">
+                                        <span class="text-[9px] uppercase text-slate-400 font-bold">Roll No.</span>
+                                        <span class="text-xs font-extrabold rc-text-primary break-all leading-tight mt-0.5">${escapeHtml(stu.rollNo || '-')}</span>
+                                    </div>
+                                </div>
+
+                                <!-- Student Profile Box -->
+                                <div class="mt-3 rc-bg-soft border rc-border-primary rounded-lg p-2.5">
+                                    <div class="grid grid-cols-12 gap-y-1.5 gap-x-3 text-xs">
+                                        <div class="col-span-7 flex">
+                                            <span class="font-semibold text-slate-600 w-28 shrink-0">Student's Name :</span>
+                                            <span class="font-extrabold text-slate-900 uppercase">${escapeHtml(stu.name || '-')}</span>
+                                        </div>
+                                        <div class="col-span-5 flex">
+                                            <span class="font-semibold text-slate-600 w-24 shrink-0">Class / Batch :</span>
+                                            <span class="font-bold text-slate-900">${escapeHtml(stu.classSec || '-')}</span>
+                                        </div>
+
+                                        <div class="col-span-7 flex">
+                                            <span class="font-semibold text-slate-600 w-28 shrink-0">Father's Name :</span>
+                                            <span class="font-semibold text-slate-800">${escapeHtml(stu.fatherName || '-')}</span>
+                                        </div>
+                                        <div class="col-span-5 flex">
+                                            <span class="font-semibold text-slate-600 w-24 shrink-0">Roll Number :</span>
+                                            <span class="font-bold rc-text-primary">${escapeHtml(stu.rollNo || '-')}</span>
+                                        </div>
+
+                                        <div class="col-span-7 flex">
+                                            <span class="font-semibold text-slate-600 w-28 shrink-0">Mother's Name :</span>
+                                            <span class="font-semibold text-slate-800">${escapeHtml(stu.motherName || '-')}</span>
+                                        </div>
+                                        <div class="col-span-5 flex">
+                                            <span class="font-semibold text-slate-600 w-24 shrink-0">Attendance :</span>
+                                            <span class="font-semibold text-slate-800">${escapeHtml(stu.attendance || '-')}</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Multi-Exam Academic Marks Table -->
+                                <div class="mt-3.5">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <h3 class="text-xs font-bold uppercase tracking-wider rc-text-primary flex items-center gap-1.5">
+                                            <span class="w-2 h-2 rc-bg-primary inline-block"></span>
+                                            Scholastic Performance Statement (${appState.exams.length} Examination${appState.exams.length > 1 ? 's' : ''})
+                                        </h3>
+                                        ${stats.failedSubjects > 0 ? `<span class="text-[10px] text-rose-600 font-semibold">* Below 33% pass criteria</span>` : ''}
+                                    </div>
+
+                                    <table class="w-full border-collapse border rc-border-primary">
+                                        <thead>
+                                            <tr class="rc-bg-primary text-white text-[10px] uppercase tracking-wider">
+                                                <th class="border rc-border-primary py-1.5 px-1.5 text-center w-9">S.No</th>
+                                                <th class="border rc-border-primary py-1.5 px-2.5 text-left">Subject</th>
+                                                ${examThCols}
+                                                <th class="border rc-border-primary py-1.5 px-1.5 text-center w-14">Max<br><span class="text-[9px] font-normal">(${perSubMax})</span></th>
+                                                <th class="border rc-border-primary py-1.5 px-1.5 text-center w-16">Total<br>Obt.</th>
+                                                <th class="border rc-border-primary py-1.5 px-1.5 text-center w-14">%</th>
+                                                <th class="border rc-border-primary py-1.5 px-1.5 text-center w-12">Grade</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${subjectTrRows}
+                                            <tr class="rc-bg-soft font-bold text-xs">
+                                                <td colspan="2" class="border rc-border-primary py-2 px-2.5 text-right uppercase tracking-wide rc-text-primary">Grand Total</td>
+                                                ${emptyExamTotalCells}
+                                                <td class="border rc-border-primary py-2 px-1.5 text-center">${stats.grandMax}</td>
+                                                <td class="border rc-border-primary py-2 px-1.5 text-center text-sm rc-text-primary">${stats.grandObtained}</td>
+                                                <td class="border rc-border-primary py-2 px-1.5 text-center rc-text-primary">${stats.overallPct}%</td>
+                                                <td class="border rc-border-primary py-2 px-1.5 text-center text-sm rc-text-primary">${stats.overallGrade}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <!-- Summary Grid: Result Metrics + Teacher Remarks -->
+                                <div class="mt-3.5 grid grid-cols-12 gap-3">
+                                    <div class="col-span-6 border rc-border-primary rounded-lg p-2.5 bg-white space-y-1.5 text-xs">
+                                        <div class="text-[11px] font-bold uppercase tracking-wider rc-text-primary border-b border-slate-200 pb-1">
+                                            Overall Result Summary
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-slate-600 font-medium">Aggregate Marks:</span>
+                                            <span class="font-bold text-slate-900">${stats.grandObtained} / ${stats.grandMax}</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-slate-600 font-medium">Percentage & Grade:</span>
+                                            <span class="font-extrabold rc-text-primary">${stats.overallPct}% (${stats.overallGrade})</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-slate-600 font-medium">Division & Class Rank:</span>
+                                            <span class="font-bold text-slate-900">${stats.division} • Rank: ${stats.rank}</span>
+                                        </div>
+                                        <div class="pt-1 border-t border-slate-200 flex items-center justify-between">
+                                            <span class="text-slate-600 font-bold">Final Result:</span>
+                                            <span class="px-2.5 py-0.5 rounded border font-extrabold text-[11px] tracking-wide ${statusBadgeClass}">
+                                                ${stats.resultStatus}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-span-6 border border-slate-400 rounded-lg p-2.5 bg-white flex flex-col justify-between">
+                                        <div>
+                                            <span class="text-[11px] font-bold uppercase tracking-wider rc-text-primary block mb-1">
+                                                Class Teacher / Mentor's Remarks :
+                                            </span>
+                                            <p class="font-cert-serif italic text-xs text-slate-800 leading-relaxed">
+                                                "${escapeHtml(stu.remarks || defaultRemark)}"
+                                            </p>
+                                        </div>
+                                        <div class="text-[10px] text-slate-500 pt-2 border-t border-slate-200 flex justify-between">
+                                            <span>Passing Criteria: 33% per subject</span>
+                                            <span class="font-semibold text-slate-700">Date: ${escapeHtml(appState.issueDate)}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- BOTTOM SIGNATURES & GRADING KEY -->
+                            <div class="relative z-10 mt-3">
+                                <div class="grid grid-cols-3 gap-8 pt-8 pb-2.5 text-center text-xs">
+                                    <div>
+                                        <div class="border-t border-slate-600 pt-1 font-bold text-slate-800">${escapeHtml(appState.signLeft)}</div>
+                                    </div>
+                                    <div>
+                                        <div class="border-t border-slate-600 pt-1 font-bold text-slate-800">${escapeHtml(appState.signCenter)}</div>
+                                    </div>
+                                    <div>
+                                        <div class="border-t border-slate-600 pt-1 font-bold rc-text-primary">${escapeHtml(appState.signRight)}</div>
+                                    </div>
+                                </div>
+
+                                <div class="border-t border-slate-300 pt-1.5 text-center text-[10px] text-slate-500">
+                                    <strong>Grading Scale:</strong> A1 (91–100%) | A2 (81–90%) | B1 (71–80%) | B2 (61–70%) | C1 (51–60%) | C2 (41–50%) | D (33–40%) | E (&lt;33% Needs Improvement)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderPreviewStep() {
+            if (appState.students.length === 0) return;
+            if (previewStudentIndex >= appState.students.length) previewStudentIndex = 0;
+
+            const allStats = computeAllStudentsResults();
+
+            // Populate Student Dropdown
+            const select = document.getElementById('preview-student-select');
+            select.innerHTML = appState.students.map((stu, idx) => `
+                <option value="${idx}" ${idx === previewStudentIndex ? 'selected' : ''}>
+                    #${idx + 1} — ${escapeHtml(stu.name)} (Roll: ${escapeHtml(stu.rollNo)})
+                </option>
+            `).join('');
+
+            document.getElementById('btn-all-count').textContent = appState.students.length;
+
+            // Current Selected Student Stats Pill
+            const curStu = appState.students[previewStudentIndex];
+            const curStats = allStats[previewStudentIndex];
+
+            document.getElementById('preview-quick-stats').innerHTML = `
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-bold text-slate-800">Total: ${curStats.grandObtained}/${curStats.grandMax}</span>
+                <span class="px-2.5 py-1 rounded-lg bg-indigo-50 font-bold text-indigo-800">${curStats.overallPct}% (${curStats.overallGrade})</span>
+                <span class="px-2.5 py-1 rounded-lg bg-amber-50 font-bold text-amber-800">Rank: ${curStats.rank}</span>
+                <span class="px-2.5 py-1 rounded-lg font-bold ${curStats.isPassed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${curStats.resultStatus}</span>
+            `;
+
+            // Render Single Selected Student Card in Live Preview
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = buildSingleA4ReportCardHTML(curStu, curStats);
+        }
+
+        function selectPreviewStudent(idx) {
+            previewStudentIndex = parseInt(idx, 10) || 0;
+            renderPreviewStep();
+        }
+
+        function prevPreviewStudent() {
+            previewStudentIndex = (previewStudentIndex - 1 + appState.students.length) % appState.students.length;
+            renderPreviewStep();
+        }
+
+        function nextPreviewStudent() {
+            previewStudentIndex = (previewStudentIndex + 1) % appState.students.length;
+            renderPreviewStep();
+        }
+
+        // --- PRINT SINGLE OR ALL (1 TO 60) REPORT CARDS ---
+        function printSingleStudent() {
+            renderPreviewStep();
+            window.print();
+        }
+
+        function printAllReportCards() {
+            const allStats = computeAllStudentsResults();
+            const printArea = document.getElementById('print-area');
+
+            // Inject ALL students' A4 sheets into print-area
+            printArea.innerHTML = appState.students.map((stu, idx) =>
+                buildSingleA4ReportCardHTML(stu, allStats[idx])
+            ).join('');
+
+            showToast(`Generating ${appState.students.length} A4 Report Cards for Print / PDF...`, 'info');
+
+            setTimeout(() => {
+                window.print();
+                // Restore single card preview after print dialog closes
+                renderPreviewStep();
+            }, 300);
+        }
+
+        // --- BULK EXCEL / CSV PASTE IMPORT ---
+        function togglePasteModal(show) {
+            const modal = document.getElementById('paste-modal');
+            if (show) {
+                const subHeaders = appState.subjects.map(s =>
+                    `${s.name} [${appState.exams.map(e => e.name).join(', ')}]`
+                ).join(', ');
+                document.getElementById('paste-format-guide').textContent =
+                    `Roll No, Student Name, Father Name, Mother Name, Class & Sec, Attendance, ${subHeaders}`;
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function insertSamplePasteRows() {
+            const rows = [
+                ['201', 'Siddharth Mishra', 'Mr. Rakesh Mishra', 'Mrs. Neelam Mishra', 'Class X - A', '205/210'],
+                ['202', 'Kavya Dubey', 'Mr. Vinod Dubey', 'Mrs. Shalini Dubey', 'Class X - A', '209/210'],
+                ['203', 'Harshvardhan Rai', 'Mr. Dinesh Rai', 'Mrs. Anjali Rai', 'Class X - A', '194/210']
+            ];
+
+            const lines = rows.map((base, rIdx) => {
+                const marksCols = [];
+                appState.subjects.forEach((sub, sIdx) => {
+                    appState.exams.forEach((ex, eIdx) => {
+                        const val = Math.min(ex.maxMarks, Math.round(ex.maxMarks * (0.75 + ((rIdx + sIdx + eIdx) % 20) / 100)));
+                        marksCols.push(val);
+                    });
+                });
+                return [...base, ...marksCols].join(', ');
+            });
+
+            document.getElementById('paste-textarea').value = lines.join('\n');
+        }
+
+        function applyPastedRows() {
+            const raw = document.getElementById('paste-textarea').value.trim();
+            if (!raw) {
+                showToast('Pehle Excel ya CSV rows paste karein!', 'error');
+                return;
+            }
+
+            const lines = raw.split(/\r?\n/).filter(l => l.trim().length > 0).slice(0, 60);
+            const importedStudents = [];
+
+            lines.forEach((line, idx) => {
+                const cols = line.includes('\t')
+                    ? line.split('\t').map(c => c.trim())
+                    : line.split(',').map(c => c.trim());
+
+                if (cols.length < 2) return;
+
+                const marks = {};
+                let colCursor = 6; // Marks start after 6 basic columns
+
+                appState.subjects.forEach(sub => {
+                    marks[sub.id] = {};
+                    appState.exams.forEach(ex => {
+                        const cellVal = cols[colCursor++];
+                        if (cellVal !== undefined && cellVal !== '' && !isNaN(parseFloat(cellVal))) {
+                            marks[sub.id][ex.id] = parseFloat(cellVal);
+                        } else {
+                            marks[sub.id][ex.id] = '';
+                        }
+                    });
+                });
+
+                importedStudents.push({
+                    id: 'stu_imp_' + Date.now() + '_' + idx,
+                    rollNo: cols[0] || String(101 + idx),
+                    name: cols[1] || `Student ${idx + 1}`,
+                    fatherName: cols[2] || '',
+                    motherName: cols[3] || '',
+                    classSec: cols[4] || 'Class X - A',
+                    attendance: cols[5] || '',
+                    remarks: '',
+                    marks
+                });
+            });
+
+            if (importedStudents.length === 0) {
+                showToast('Valid rows nahi mili. Format check karein.', 'error');
+                return;
+            }
+
+            appState.students = importedStudents;
+            previewStudentIndex = 0;
+            updateStudentCountBadges();
+            renderSpreadsheetMatrix();
+            saveStateToStorage();
+            togglePasteModal(false);
+            showToast(`${importedStudents.length} students & marks imported successfully!`);
+        }
+
+        // --- JSON BACKUP EXPORT & RESTORE ---
+        function exportJsonBackup() {
+            saveStateToStorage();
+            const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ReportCard_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('JSON backup file downloaded!');
+        }
+
+        function importJsonBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed && Array.isArray(parsed.exams) && Array.isArray(parsed.students)) {
+                        appState = parsed;
+                        previewStudentIndex = 0;
+                        syncAllUI();
+                        saveStateToStorage();
+                        showToast('Backup restored successfully!');
+                    } else {
+                        showToast('Invalid backup file format!', 'error');
+                    }
+                } catch (err) {
+                    showToast('Error reading JSON file!', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- SYNC ALL UI INPUTS FROM STATE ---
+        function syncAllUI() {
+            document.getElementById('inp-inst-name').value = appState.instName || '';
+            document.getElementById('inp-inst-address').value = appState.instAddress || '';
+            document.getElementById('inp-session').value = appState.session || '';
+            document.getElementById('inp-report-title').value = appState.reportTitle || '';
+            document.getElementById('inp-sign-left').value = appState.signLeft || '';
+            document.getElementById('inp-sign-center').value = appState.signCenter || '';
+            document.getElementById('inp-sign-right').value = appState.signRight || '';
+            document.getElementById('inp-issue-date').value = appState.issueDate || '';
+            document.getElementById('inp-num-exams').value = appState.exams.length;
+
+            setTheme(appState.theme || 'royal');
+            updateLogoThumb();
+            renderExamsConfig();
+            renderSubjectsConfig();
+            updateStudentCountBadges();
+            if (currentStep === 2) renderSpreadsheetMatrix();
+            if (currentStep === 3) renderPreviewStep();
+        }
+
+        // --- INITIALIZATION ---
+        window.onload = function() {
+            loadStateFromStorage();
+            syncAllUI();
+        };
+    </script>
+</body>
+</html>
